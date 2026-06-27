@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Slick & Dapper — POS v9</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-screen" id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">S&D</div>
+    <div class="login-title">Slick &amp; Dapper</div>
+    <div class="login-sub">BARBERSHOP · POINT OF SALE</div>
+    <div class="lf"><label>Username</label><input type="text" id="li-user" placeholder="Username" autocomplete="username"></div>
+    <div class="lf"><label>Password</label><input type="password" id="li-pass" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <button class="login-btn" onclick="doLogin()">Sign In</button>
+    <div class="login-err" id="li-err"></div>
+    <div class="login-hint">admin / admin123 &nbsp;·&nbsp; cashier / cashier123</div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">S&D</div>
+  <div><div class="shop-name">Slick &amp; Dapper</div><div class="shop-sub">Barbershop · POS</div></div>
+  <div class="tb-r">
+    <div class="chip" id="clock"></div>
+    <span class="user-chip" id="user-chip"></span>
+    <button class="tbtn tbtn-orange" onclick="openManualEntry()">✎ Manual Entry</button>
+    <button class="tbtn tbtn-blue" onclick="openImport()">↑ Import</button>
+    <button class="tbtn tbtn-gold" onclick="openDB()">📊 Database</button>
+    <button class="tbtn tbtn-purple" id="admin-btn" onclick="openAdmin()" style="display:none">⚙ Admin</button>
+    <button class="tbtn tbtn-ghost" onclick="openQueue()" title="Queue Monitor">📺 Queue</button>
+    <button class="tbtn tbtn-red" onclick="doLogout()">Sign Out</button>
+  </div>
+</div>
+
+<!-- DEVICE BAR -->
+<div class="device-bar">
+  <div class="dev-item"><div class="dev-dot dev-disconnected" id="dev-printer-dot"></div><span class="dev-label" id="dev-printer-lbl">Printer: Not connected</span></div>
+  <span class="dev-sep">|</span>
+  <div class="dev-item"><div class="dev-dot dev-disconnected" id="dev-drawer-dot"></div><span class="dev-label" id="dev-drawer-lbl">Cash Drawer: Not connected</span></div>
+  <span class="dev-sep">|</span>
+  <div class="dev-item"><div class="dev-dot dev-connected"></div><span class="dev-label">Queue Monitor: <span id="dev-queue-lbl">Offline</span></span></div>
+  <span class="dev-sep">|</span>
+  <div class="dev-item"><div class="dev-dot dev-connected"></div><span class="dev-label">Terminals: <span id="dev-terminals-lbl">1</span></span></div>
+  <span class="dev-sep">|</span>
+  <div class="dev-item"><div class="dev-dot" id="dev-sms-dot" style="background:var(--t3)"></div><span class="dev-label" id="dev-sms-lbl">SMS: Not configured</span></div>
+  <div class="print-mode-chip" id="print-mode-chip">No Print (no printer)</div>
+</div>
+
+<!-- BARBER STATUS BAR -->
+<div class="barber-status-bar" id="barber-status-bar"></div>
+
+<!-- HOME DASHBOARD STRIP -->
+<div class="home-dash-bar" id="home-dash-bar"></div>
+
+<!-- POS MAIN -->
+<div class="pos-layout">
+  <!-- LEFT -->
+  <div class="left">
+    <div class="client-bar">
+      <div class="sec-lbl">Transaction Details</div>
+      <div class="grid4">
+        <div class="fg">
+          <label>Barber</label>
+          <select id="sel-barber" onchange="onBarberChange()"><option value="">Select…</option></select>
+          <div class="barber-inactive-warning" id="barber-inactive-warning">⚠ Barber not active — activate first</div>
+        </div>
+        <div class="fg"><label>Client Name</label><input type="text" id="inp-client" placeholder="Full name…"></div>
+        <div class="fg"><label>Phone No.</label><input type="text" id="inp-phone" placeholder="09xx…"></div>
+        <div class="fg">
+          <label>Date</label>
+          <input type="text" id="inp-date" readonly>
+          <div style="display:flex;align-items:center;gap:5px;margin-top:3px">
+            <label style="font-size:9px;color:var(--t3);display:flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" id="date-override-chk" style="accent-color:var(--gold)" onchange="toggleDateOverride()"> Manual date</label>
+            <input type="date" id="inp-date-manual" style="display:none;flex:1;font-size:10px;padding:3px 6px" onchange="onManualDateChange()">
+          </div>
+        </div>
+      </div>
+      <!-- BOOKING ROW -->
+      <div class="booking-row">
+        <button class="booking-toggle" onclick="toggleBookingCalendar()">📅 Book Appointment</button>
+        <div class="booking-confirmed-badge" id="booking-confirmed-badge">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 5l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="booking-badge-txt"></span>
+        </div>
+        <button class="booking-toggle" style="margin-left:auto;background:#e0555512;border-color:#e0555530;color:var(--red);display:none" id="clear-booking-btn" onclick="clearBooking()">✕ Clear Booking</button>
+      </div>
+      <div id="booking-calendar-wrap" style="display:none;margin-top:8px"></div>
+    </div>
+    <div class="svc-panel">
+      <div class="svc-hdr"><h2>Services</h2><div class="badge-ct" id="badge-ct"></div></div>
+      <div class="add-row">
+        <div class="fg" style="margin:0"><label>Category</label>
+          <select id="sel-cat" onchange="onCatChange()"><option value="">Choose category…</option></select>
+        </div>
+        <div class="fg" style="margin:0"><label>Service</label>
+          <select id="sel-svc" disabled onchange="onSvcChange()"><option value="">Choose service…</option></select>
+        </div>
+        <div>
+          <label style="font-size:9px;color:var(--t3);display:block;margin-bottom:3px">Price</label>
+          <div class="price-box" id="price-box">—</div>
+        </div>
+        <button class="add-btn" id="add-svc-btn" onclick="addToCart()">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M5 1v8M1 5h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>Add
+        </button>
+      </div>
+      <div id="cart-area"></div>
+    </div>
+  </div>
+  <!-- RECEIPT -->
+  <div class="right">
+    <div class="rcpt-head">
+      <div class="rcpt-title">Receipt</div>
+      <div class="rcpt-meta" id="r-date"></div>
+      <div class="barber-pill" id="barber-pill"><span id="pill-txt"></span></div>
+      <div class="after-hours-pill" id="after-hours-pill">⚡ After-hours — 50%</div>
+    </div>
+    <div class="rcpt-body" id="rcpt-body"><div class="r-empty">No services selected yet.</div></div>
+    <div class="rcpt-foot">
+      <div class="total-row"><div class="total-lbl">Total</div><div class="total-val" id="total-val">₱0</div></div>
+      <div class="comm-summary" id="comm-summary"></div>
+      <div class="pay-lbl">Payment Method</div>
+      <div class="pay-opts">
+        <button class="pay-opt" id="po-cash" onclick="setPay('Cash')">Cash</button>
+        <button class="pay-opt" id="po-gcash" onclick="setPay('GCash')">GCash</button>
+        <button class="pay-opt" id="po-other" onclick="setPay('Other')">Other</button>
+      </div>
+      <textarea class="notes-inp" id="inp-notes" placeholder="Notes / requests…"></textarea>
+      <div style="font-size:8px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Print Options</div>
+      <div class="print-row">
+        <button class="print-btn active" id="popt-none"    onclick="togglePrint('none')"   >✕ None</button>
+        <button class="print-btn"        id="popt-receipt" onclick="togglePrint('receipt')" >🧾 Client</button>
+        <button class="print-btn"        id="popt-barber"  onclick="togglePrint('barber')"  >💈 Barber</button>
+        <button class="print-btn"        id="popt-both"    onclick="togglePrint('both')"    >⊕ Both</button>
+      </div>
+      <button class="submit-btn" id="main-submit-btn" onclick="submitTx()">SUBMIT &amp; RESET</button>
+    </div>
+  </div>
+</div>
+
+<!-- DATABASE PANEL -->
+<div class="full-panel" id="db-panel">
+  <div class="panel-bar">
+    <div class="logo">S&D</div>
+    <div class="panel-title">Database &amp; Reports</div>
+    <div class="panel-bar-r">
+      <button class="tbtn tbtn-orange" onclick="openManualEntry()">✎ Manual</button>
+      <button class="tbtn tbtn-blue" onclick="openImport()">↑ Import</button>
+      <button class="tbtn tbtn-gold" onclick="exportAllCSV()">↓ CSV</button>
+      <button class="tbtn tbtn-ghost" onclick="closeDB()">✕ Close</button>
+    </div>
+  </div>
+  <div class="tabs-row">
+    <div class="tab active" onclick="switchTab('dashboard')">📊 Dashboard</div>
+    <div class="tab" onclick="switchTab('transactions')">Transactions</div>
+    <div class="tab" onclick="switchTab('barbers')">Barber Profiles</div>
+    <div class="tab" onclick="switchTab('attendance')">🕐 Attendance</div>
+    <div class="tab" onclick="switchTab('commissions')">Commissions</div>
+    <div class="tab" onclick="switchTab('services')">Services</div>
+  </div>
+  <div class="period-bar">
+    <span class="period-lbl">Period:</span>
+    <button class="period-btn on" onclick="setPeriod('today',this)">Today</button>
+    <button class="period-btn" onclick="setPeriod('week',this)">This Week</button>
+    <button class="period-btn" onclick="setPeriod('month',this)">This Month</button>
+    <button class="period-btn" onclick="setPeriod('year',this)">This Year</button>
+    <button class="period-btn" onclick="setPeriod('all',this)">All Time</button>
+    <div class="period-custom">
+      <span>From</span><input type="date" id="date-from" onchange="setPeriod('custom',null)">
+      <span>To</span><input type="date" id="date-to" onchange="setPeriod('custom',null)">
+    </div>
+  </div>
+  <div class="db-view active" id="view-dashboard"><div class="db-scroll" id="dashboard-scroll"></div></div>
+  <div class="db-view" id="view-transactions"><div class="db-scroll">
+    <div class="cards-row" id="tx-cards"></div>
+    <div class="sec-head"><h3>Transaction Log</h3><button class="dl-btn dl-green" onclick="exportAllCSV()">↓ CSV</button></div>
+    <div class="tx-col-head" id="tx-col-head">
+      <span style="min-width:18px" onclick="setTxSort('num')">#<span class="tx-sort-arrow" id="sa-num"></span></span>
+      <span style="min-width:82px" onclick="setTxSort('date')">Date/Time<span class="tx-sort-arrow" id="sa-date"></span></span>
+      <span style="min-width:54px" onclick="setTxSort('barber')">Barber<span class="tx-sort-arrow" id="sa-barber"></span></span>
+      <span style="flex:1" onclick="setTxSort('client')">Client<span class="tx-sort-arrow" id="sa-client"></span></span>
+      <span style="flex:2;padding:0 4px" onclick="setTxSort('services')">Services<span class="tx-sort-arrow" id="sa-services"></span></span>
+      <span onclick="setTxSort('total')">Total<span class="tx-sort-arrow" id="sa-total"></span></span>
+      <span onclick="setTxSort('comm')">Comm.<span class="tx-sort-arrow" id="sa-comm"></span></span>
+      <span onclick="setTxSort('payment')">Payment<span class="tx-sort-arrow" id="sa-payment"></span></span>
+    </div>
+    <div id="tx-list"></div>
+  </div></div>
+  <div class="db-view" id="view-barbers"><div class="db-scroll"><div id="barber-profiles-area"></div></div></div>
+  <div class="db-view" id="view-attendance"><div class="db-scroll">
+    <div class="att-controls">
+      <div class="afg" style="min-width:140px"><label>Barber</label>
+        <select id="att-filter-barber" onchange="renderAttendanceLog()"><option value="">All Barbers</option></select>
+      </div>
+      <div class="afg" style="min-width:120px"><label>From</label><input type="date" id="att-filter-from" onchange="renderAttendanceLog()"></div>
+      <div class="afg" style="min-width:120px"><label>To</label><input type="date" id="att-filter-to" onchange="renderAttendanceLog()"></div>
+      <div class="afg" style="min-width:120px"><label>Status</label>
+        <select id="att-filter-status" onchange="renderAttendanceLog()">
+          <option value="">All</option><option value="ontime">On time</option><option value="late">Late</option><option value="undertime">Undertime</option>
+        </select>
+      </div>
+      <button class="abtn abtn-blue" style="align-self:end" onclick="syncAttendanceFromSheet()">⟳ Sync from Sheet</button>
+      <button class="abtn abtn-gold" style="align-self:end" onclick="openEditAttendance()">➕ Add Manual Entry</button>
+      <span id="att-sync-status-mini" style="align-self:end;font-size:10px;color:var(--t3);margin-left:4px"></span>
+    </div>
+    <div class="cards-row" id="att-cards"></div>
+    <div class="sec-head"><h3>Daily Attendance Log</h3><button class="dl-btn dl-green" onclick="exportAttendanceCSV()">↓ CSV</button></div>
+    <div class="tbl-wrap"><table class="db-tbl">
+      <thead><tr><th>Barber</th><th>Date</th><th>Time In</th><th>Time Out</th><th>Hours Logged</th><th>Status</th><th>Source / Edit</th></tr></thead>
+      <tbody id="att-tbody"></tbody>
+    </table></div>
+  </div></div>
+  <div class="db-view" id="view-commissions"><div class="db-scroll"><div class="cards-row" id="comm-cards"></div><div class="sec-head"><h3>Commission Breakdown</h3><button class="dl-btn dl-blue" onclick="exportCommissionCSV()">↓ CSV</button></div><div class="tbl-wrap"><table class="db-tbl"><thead><tr><th>Barber</th><th>Date</th><th>Client</th><th>Service</th><th>Category</th><th>Price</th><th>Rate</th><th>Commission</th><th>Pay</th></tr></thead><tbody id="comm-tbody"></tbody></table></div></div></div>
+  <div class="db-view" id="view-services"><div class="db-scroll"><div class="cards-row" id="svc-cards"></div><div class="sec-head"><h3>Services Sold</h3><button class="dl-btn dl-green" onclick="exportServiceCSV()">↓ CSV</button></div><div class="tbl-wrap"><table class="db-tbl"><thead><tr><th>Service</th><th>Category</th><th>×</th><th>Revenue</th><th>Avg</th></tr></thead><tbody id="svc-tbody"></tbody></table></div></div></div>
+</div>
+
+<!-- ADMIN PANEL -->
+<div class="full-panel" id="admin-panel">
+  <div class="panel-bar">
+    <div class="logo">S&D</div>
+    <div class="panel-title">Admin Management</div>
+    <div class="panel-bar-r"><button class="tbtn tbtn-ghost" onclick="closeAdmin()">✕ Close</button></div>
+  </div>
+  <div class="admin-layout">
+    <nav class="admin-sidebar">
+      <div class="admin-nav-sec">Management</div>
+      <div class="admin-nav-link active" onclick="showAdminPage('barbers-mgmt')" id="anav-barbers-mgmt">💈 Barbers</div>
+      <div class="admin-nav-link" onclick="showAdminPage('services-mgmt')" id="anav-services-mgmt">✂ Services &amp; Prices</div>
+      <div class="admin-nav-link" onclick="showAdminPage('users-mgmt')" id="anav-users-mgmt">👤 User Accounts</div>
+      <div class="admin-nav-sec">System</div>
+      <div class="admin-nav-link" onclick="showAdminPage('devices-mgmt')" id="anav-devices-mgmt">🖥 Devices</div>
+      <div class="admin-nav-link" onclick="showAdminPage('tx-mgmt')" id="anav-tx-mgmt">🗂 Transactions</div>
+      <div class="admin-nav-link" onclick="showAdminPage('settings-mgmt')" id="anav-settings-mgmt">⚙ Settings</div>
+    </nav>
+    <div class="admin-main">
+
+      <!-- BARBERS MGMT -->
+      <div class="admin-page active" id="admin-page-barbers-mgmt">
+        <div class="admin-page-title">Barber Management</div>
+        <div class="admin-page-sub">Add, edit, remove barbers. Set commission rates and floor pay.</div>
+        <div class="form-panel">
+          <div class="form-panel-title" id="barber-form-title">➕ Add New Barber</div>
+          <div class="form-grid">
+            <div class="afg"><label>Full Name</label><input type="text" id="bf-name" placeholder="e.g. Jerome Santos"></div>
+            <div class="afg"><label>Phone</label><input type="text" id="bf-phone" placeholder="09xx-xxx-xxxx"></div>
+            <div class="afg"><label>Schedule Label</label><input type="text" id="bf-sched" placeholder="e.g. 9:00 AM – 6:00 PM"></div>
+            <div class="afg"><label>Shift Start (24h)</label><input type="number" id="bf-start" placeholder="9" min="0" max="23"></div>
+            <div class="afg"><label>Shift End (24h)</label><input type="number" id="bf-end" placeholder="18" min="0" max="23"></div>
+            <div class="afg"><label>Commission Rate (%)</label>
+              <select id="bf-rate"><option value="40">40%</option><option value="45">45%</option><option value="50">50%</option></select>
+            </div>
+            <div class="afg"><label>Daily Floor (₱500–₱1000, ₱50 steps)</label><select id="bf-floor"></select></div>
+          </div>
+          <div class="form-actions">
+            <button class="abtn abtn-ghost" onclick="clearBarberForm()">Cancel</button>
+            <button class="abtn abtn-gold" onclick="saveBarber()">Save Barber</button>
+          </div>
+        </div>
+        <div id="barber-admin-list"></div>
+      </div>
+
+      <!-- SERVICES MGMT -->
+      <div class="admin-page" id="admin-page-services-mgmt">
+        <div class="admin-page-title">Services &amp; Price Management</div>
+        <div class="admin-page-sub">Add or remove services. Update prices directly in the table.</div>
+        <div class="form-panel">
+          <div class="form-panel-title">➕ Add New Service</div>
+          <div class="form-grid3">
+            <div class="afg"><label>Category</label>
+              <select id="sf-cat">
+                <option value="">Select…</option>
+                <option>Haircut &amp; Shave</option><option>Haircut Option</option><option>Hair Style</option>
+                <option>Perm</option><option>Hair Color</option><option>Treatments</option>
+                <option>Other Services</option><option>Packages</option><option>Other / Products</option>
+              </select>
+            </div>
+            <div class="afg"><label>Service Name</label><input type="text" id="sf-name" placeholder="e.g. Fade Cut"></div>
+            <div class="afg"><label>Price (₱)</label><input type="number" id="sf-price" placeholder="350" min="0"></div>
+          </div>
+          <div class="form-actions"><button class="abtn abtn-gold" onclick="addService()">Add Service</button></div>
+        </div>
+        <div id="services-price-list"></div>
+      </div>
+
+      <!-- USERS MGMT -->
+      <div class="admin-page" id="admin-page-users-mgmt">
+        <div class="admin-page-title">User Account Management</div>
+        <div class="admin-page-sub">Add cashier and admin accounts.</div>
+        <div class="form-panel">
+          <div class="form-panel-title">➕ Add User</div>
+          <div class="form-grid">
+            <div class="afg"><label>Username</label><input type="text" id="uf-user" placeholder="e.g. cashier2"></div>
+            <div class="afg"><label>Password</label><input type="password" id="uf-pass" placeholder="••••••••"></div>
+            <div class="afg"><label>Role</label><select id="uf-role"><option value="Cashier">Cashier</option><option value="Admin">Admin</option></select></div>
+          </div>
+          <div class="form-actions"><button class="abtn abtn-gold" onclick="addUser()">Add User</button></div>
+        </div>
+        <div class="tbl-wrap"><table class="db-tbl">
+          <thead><tr><th>Username</th><th>Role</th><th>Actions</th></tr></thead>
+          <tbody id="users-tbody"></tbody>
+        </table></div>
+      </div>
+
+      <!-- DEVICES -->
+      <div class="admin-page" id="admin-page-devices-mgmt">
+        <div class="admin-page-title">Connected Devices</div>
+        <div class="admin-page-sub">Live status of all hardware and connected terminals.</div>
+        <div class="device-grid" id="admin-devices-grid"></div>
+        <div class="sec-head"><h3>Printer Settings</h3></div>
+        <div class="form-panel">
+          <div class="form-grid">
+            <div class="afg"><label>Printer Name / Port</label><input type="text" id="printer-name-input" placeholder="e.g. TM-T82III or USB001"></div>
+            <div class="afg"><label>Paper Width</label><select id="printer-width"><option value="80">80mm</option><option value="58">58mm</option></select></div>
+          </div>
+          <div class="form-actions">
+            <button class="abtn abtn-ghost" onclick="testPrinter()">Test Print</button>
+            <button class="abtn abtn-gold" onclick="savePrinterSettings()">Save Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TRANSACTIONS MGMT -->
+      <div class="admin-page" id="admin-page-tx-mgmt">
+        <div class="admin-page-title">Transaction Management</div>
+        <div class="admin-page-sub">View, add, and delete individual transactions.</div>
+        <div style="display:flex;gap:7px;margin-bottom:14px">
+          <button class="abtn abtn-gold" onclick="openManualEntry();closeAdmin()">➕ Add Transaction</button>
+          <button class="abtn abtn-blue" onclick="openImport();closeAdmin()">↑ Import CSV</button>
+          <button class="abtn abtn-green" onclick="exportAllCSV()">↓ Export CSV</button>
+        </div>
+        <div class="tbl-wrap"><table class="db-tbl">
+          <thead><tr>
+            <th class="sortable-th" onclick="setAdminTxSort('date')">Date<span class="tx-sort-arrow" id="asa-date"></span></th>
+            <th class="sortable-th" onclick="setAdminTxSort('or')">OR#<span class="tx-sort-arrow" id="asa-or"></span></th>
+            <th class="sortable-th" onclick="setAdminTxSort('barber')">Barber<span class="tx-sort-arrow" id="asa-barber"></span></th>
+            <th class="sortable-th" onclick="setAdminTxSort('client')">Client<span class="tx-sort-arrow" id="asa-client"></span></th>
+            <th class="sortable-th" onclick="setAdminTxSort('total')">Total<span class="tx-sort-arrow" id="asa-total"></span></th>
+            <th class="sortable-th" onclick="setAdminTxSort('payment')">Payment<span class="tx-sort-arrow" id="asa-payment"></span></th>
+            <th>Action</th>
+          </tr></thead>
+          <tbody id="admin-tx-tbody"></tbody>
+        </table></div>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="admin-page" id="admin-page-settings-mgmt">
+        <div class="admin-page-title">System Settings</div>
+        <div class="admin-page-sub">Global system configuration.</div>
+        <div class="form-panel">
+          <div class="form-panel-title">Shop Information</div>
+          <div class="form-grid">
+            <div class="afg"><label>Shop Name</label><input type="text" id="setting-shopname" value="Slick &amp; Dapper Barbershop"></div>
+            <div class="afg"><label>Address</label><input type="text" id="setting-address" placeholder="Shop address"></div>
+            <div class="afg"><label>TIN</label><input type="text" id="setting-tin" placeholder="000-000-000"></div>
+            <div class="afg"><label>DTI</label><input type="text" id="setting-dti" placeholder="DTI registration no."></div>
+          </div>
+          <div class="form-actions"><button class="abtn abtn-gold" onclick="saveSettings()">Save Settings</button></div>
+        </div>
+        <div class="form-panel">
+          <div class="form-panel-title">📱 SMS Notifications — Semaphore (Philippines)</div>
+          <div style="font-size:11px;color:var(--orange);margin-bottom:12px;line-height:1.7;background:#e67e2212;border:1px solid #e67e2230;border-radius:var(--rs);padding:10px 12px">
+            ⚠ <strong>Important:</strong> Semaphore's API does not support direct calls from a web browser (no CORS support). SMS sending requires a small server-side relay. This app, being entirely client-side, can't make that call directly.
+          </div>
+          <div class="form-grid">
+            <div class="afg afg-full"><label>Semaphore API Key</label><input type="text" id="setting-semaphore-key" placeholder="Enter your Semaphore API key here" autocomplete="off"></div>
+            <div class="afg"><label>SMS Sender Name (max 11 chars)</label><input type="text" id="setting-sms-sender" placeholder="SLICKDAPPER" maxlength="11"></div>
+            <div class="afg" style="align-self:end"><button class="abtn abtn-blue" onclick="testSMS()" style="width:100%;padding:9px">📱 Send Test SMS</button></div>
+          </div>
+          <div style="margin-top:10px;border:1px solid var(--b2);border-radius:var(--rs);overflow:hidden">
+            <div style="font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1px;padding:7px 12px;background:var(--s2);border-bottom:1px solid var(--b1)">Barber Phone Numbers</div>
+            <div id="sms-barber-phones" style="padding:10px 12px"></div>
+          </div>
+          <div class="form-actions"><button class="abtn abtn-gold" onclick="saveSettings()">Save Settings</button></div>
+        </div>
+        <div class="form-panel">
+          <div class="form-panel-title">🕐 Attendance — Google Form &amp; QR Codes</div>
+          <div class="form-grid">
+            <div class="afg afg-full"><label>Google Form URL (for QR codes)</label><input type="text" id="setting-gform-url" placeholder="https://docs.google.com/forms/d/e/.../viewform"></div>
+            <div class="afg afg-full"><label>Published Sheet CSV URL (for syncing attendance)</label><input type="text" id="setting-gsheet-csv" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv"></div>
+          </div>
+          <div class="form-actions">
+            <button class="abtn abtn-blue" onclick="syncAttendanceFromSheet()">⟳ Sync Attendance Now</button>
+            <button class="abtn abtn-gold" onclick="saveSettings()">Save Settings</button>
+          </div>
+          <div id="attendance-sync-status" style="font-size:11px;color:var(--t2);margin-top:8px"></div>
+          <div style="margin-top:14px;border:1px solid var(--b2);border-radius:var(--rs);overflow:hidden">
+            <div style="font-size:9px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:1px;padding:7px 12px;background:var(--s2);border-bottom:1px solid var(--b1)">Barber QR Codes &amp; Name Mapping</div>
+            <div id="attendance-barber-qrs" style="padding:10px 12px"></div>
+          </div>
+        </div>
+        <div class="form-panel">
+          <div class="form-panel-title">Commission &amp; Pay Defaults</div>
+          <div class="form-grid">
+            <div class="afg"><label>Default Commission Rate</label>
+              <select id="setting-commission"><option value="0.40">40%</option><option value="0.45">45%</option><option value="0.50">50%</option></select>
+            </div>
+            <div class="afg"><label>Default Daily Floor (₱)</label><select id="setting-floor"></select></div>
+            <div class="afg"><label>After-hours Rate</label>
+              <select id="setting-ahrate"><option value="0.50">50%</option><option value="0.45">45%</option></select>
+            </div>
+          </div>
+          <div class="form-actions"><button class="abtn abtn-gold" onclick="saveSettings()">Save</button></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- QUEUE MONITOR PANEL -->
+<div class="full-panel" id="queue-panel">
+  <div class="panel-bar" style="border-bottom-color:var(--teal)">
+    <div class="logo" style="border-color:var(--teal);color:var(--teal)">S&D</div>
+    <div class="panel-title">Queue Monitor</div>
+    <div class="panel-bar-r">
+      <button class="tbtn tbtn-teal" onclick="document.getElementById('queue-panel').requestFullscreen&&document.getElementById('queue-panel').requestFullscreen()" style="color:var(--teal);background:#17a58912;border-color:#17a58930">⛶ Fullscreen</button>
+      <button class="tbtn tbtn-ghost" onclick="closeQueue()">✕ Close</button>
+    </div>
+  </div>
+  <div style="flex:1;overflow-y:auto;padding:18px;background:#0a0a0a">
+    <div style="text-align:center;margin-bottom:20px">
+      <div style="font-family:'Playfair Display',serif;font-size:28px;font-weight:900;color:var(--teal)">SLICK &amp; DAPPER</div>
+      <div style="font-size:11px;color:var(--t3);letter-spacing:3px;text-transform:uppercase;margin-top:2px">BARBERSHOP · QUEUE MONITOR</div>
+      <div style="font-size:12px;color:var(--t3);margin-top:6px" id="queue-clock"></div>
+    </div>
+    <div id="queue-now-serving" style="margin-bottom:20px"></div>
+    <div style="max-width:700px;margin:0 auto">
+      <div style="font-size:10px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:2px;margin-bottom:10px">Waiting</div>
+      <div id="queue-waiting-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MANUAL ENTRY MODAL -->
+<div class="modal-overlay" id="manual-modal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">✎ Manual Transaction Entry <button class="modal-close" onclick="closeManualEntry()">✕</button></div>
+    <div class="modal-section">
+      <div class="modal-section-lbl">Transaction Info</div>
+      <div class="mgrid">
+        <div class="mfg"><label>Barber</label><select id="me-barber"><option value="">Select…</option></select></div>
+        <div class="mfg"><label>Client Name</label><input type="text" id="me-client" placeholder="Full name…"></div>
+        <div class="mfg"><label>Phone</label><input type="text" id="me-phone" placeholder="09xx…"></div>
+        <div class="mfg"><label>Date &amp; Time</label><input type="datetime-local" id="me-datetime"></div>
+        <div class="mfg"><label>Payment</label><select id="me-payment"><option>Cash</option><option>GCash</option><option>Other</option></select></div>
+        <div class="mfg"><label>Commission Rate</label><select id="me-rate"><option value="0.40">40% (In-shift)</option><option value="0.50">50% (After-hours)</option></select></div>
+        <div class="mfg mfg-full"><label>Notes</label><input type="text" id="me-notes" placeholder="Optional…"></div>
+      </div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-section-lbl">Add Services</div>
+      <div class="mgrid" style="grid-template-columns:1.3fr 1.3fr 0.6fr 0.9fr">
+        <div class="mfg"><label>Category</label><select id="me-cat" onchange="onMeCatChange()"><option value="">Choose…</option></select></div>
+        <div class="mfg" id="me-svc-wrap"><label>Service</label><select id="me-svc" disabled onchange="onMeSvcChange()"><option value="">Choose…</option></select></div>
+        <div class="mfg" id="me-custom-wrap" style="display:none"><label>Product / Item Name</label><input type="text" id="me-custom-name" placeholder="e.g. Pomade…"></div>
+        <div class="mfg"><label>Qty</label><input type="number" id="me-qty" value="1" min="1" max="50" style="text-align:center"></div>
+        <div class="mfg"><label>Price (₱) <span style="color:var(--t3);font-weight:400">/each</span></label><input type="number" id="me-price" placeholder="0" min="0"></div>
+        <div class="mfg" style="align-self:end;grid-column:1/-1"><button class="mbtn mbtn-gold" onclick="addManualSvc()" style="width:100%">+ Add</button></div>
+      </div>
+      <div class="manual-svc-list" id="me-svc-list"></div>
+      <div style="margin-top:7px;font-size:11px;color:var(--t2)">Total: <span id="me-total" style="color:var(--green2);font-weight:700">₱0</span> · Commission: <span id="me-comm" style="color:var(--blue);font-weight:700">₱0</span></div>
+    </div>
+    <div class="modal-actions">
+      <button class="mbtn mbtn-ghost" onclick="closeManualEntry()">Cancel</button>
+      <button class="mbtn mbtn-gold" onclick="saveManualEntry()">Save Transaction</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT ATTENDANCE MODAL -->
+<div class="modal-overlay" id="att-edit-modal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title" id="att-edit-title">✎ Edit Attendance Entry <button class="modal-close" onclick="closeEditAttendance()">✕</button></div>
+    <div class="modal-section">
+      <div class="modal-section-lbl">Shift Details</div>
+      <div class="mgrid" style="grid-template-columns:1fr 1fr">
+        <div class="mfg"><label>Barber</label><select id="att-edit-barber"><option value="">Select…</option></select></div>
+        <div class="mfg"><label>Status</label>
+          <select id="att-edit-status"><option value="ontime">On time</option><option value="late">Late</option><option value="undertime">Undertime</option></select>
+        </div>
+        <div class="mfg afg-full" style="grid-column:1/-1"><label>Time In</label><input type="datetime-local" id="att-edit-in"></div>
+        <div class="mfg afg-full" style="grid-column:1/-1">
+          <label><input type="checkbox" id="att-edit-still-in" onchange="toggleAttEditStillIn()" style="width:auto;margin-right:5px">Still clocked in (no Time Out yet)</label>
+        </div>
+        <div class="mfg afg-full" id="att-edit-out-wrap" style="grid-column:1/-1"><label>Time Out</label><input type="datetime-local" id="att-edit-out"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="mbtn mbtn-ghost" onclick="closeEditAttendance()">Cancel</button>
+      <button class="mbtn mbtn-gold" onclick="saveEditAttendance()">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div class="modal-overlay" id="import-modal">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-title">↑ Import Transactions via CSV <button class="modal-close" onclick="closeImport()">✕</button></div>
+    <div style="font-size:11px;color:var(--t2);margin-bottom:12px;line-height:1.8">Required columns: <code style="color:var(--gold);font-size:10px">timestamp, barber, client, phone, services, total, payment, notes</code></div>
+    <div class="import-drop" id="import-drop" onclick="document.getElementById('csv-file-input').click()" ondragover="onDragOver(event)" ondrop="onDrop(event)">
+      <div style="font-size:18px;margin-bottom:5px">📂</div>
+      <div style="font-size:12px;color:var(--t2)">Click or drag &amp; drop a .csv file here</div>
+    </div>
+    <input type="file" id="csv-file-input" accept=".csv" style="display:none" onchange="onFileSelected(event)">
+    <div class="import-preview" id="import-preview" style="display:none"></div>
+    <div id="import-status" style="margin-top:7px;font-size:11px;color:var(--t2)"></div>
+    <div class="modal-actions">
+      <button class="mbtn mbtn-ghost" onclick="closeImport()">Cancel</button>
+      <button class="mbtn mbtn-green" id="import-confirm-btn" onclick="confirmImport()" style="display:none">Import Records</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOOKING OUTCOME MODAL -->
+<div class="modal-overlay" id="booking-outcome-modal">
+  <div class="modal" onclick="event.stopPropagation()" style="width:400px">
+    <div class="modal-title">Update Booking Status <button class="modal-close" onclick="closeBookingOutcome()">✕</button></div>
+    <div style="font-size:12px;color:var(--t2);margin-bottom:14px" id="booking-outcome-info"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="mbtn mbtn-green" onclick="setBookingOutcome('completed')" style="padding:12px">✓ Completed</button>
+      <button class="mbtn mbtn-orange" onclick="setBookingOutcome('missed')" style="padding:12px">✕ Client Missed</button>
+      <button class="mbtn mbtn-blue" onclick="setBookingOutcome('rescheduled')" style="padding:12px">↻ Rescheduled</button>
+      <button class="mbtn mbtn-red" onclick="setBookingOutcome('cancelled')" style="padding:12px">⊘ Cancelled</button>
+    </div>
+    <div class="modal-actions"><button class="mbtn mbtn-ghost" onclick="closeBookingOutcome()">Close</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- JS FILES — order matters! -->
+<script src="js/config.js"></script>
+<script src="js/helpers.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/services.js"></script>
+<script src="js/barbers.js"></script>
+<script src="js/sms.js"></script>
+<script src="js/cart.js"></script>
+<script src="js/bookings.js"></script>
+<script src="js/transactions.js"></script>
+<script src="js/attendance.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/main.js"></script>
+
+</body>
+</html>
